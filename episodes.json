@@ -1,4 +1,19 @@
 {
+  "next": [
+    {
+      "show": true,
+      "hideAfter": "2027-01-02T23:59:00+05:30",
+      "label": "Next guest",
+      "when": "1 January, 6 pm IST",
+      "title": "Gul Panag",
+      "who": "Actor · Pilot · Former Miss India",
+      "blurb": "At school, Gul would run half a lap, get caught and be sent back to do it again. Thirty years of training later, she says it still doesn't come naturally. So what keeps her going? It starts with her father, who ran with her every single day.",
+      "image": "images/gul-panag.jpg",
+      "strip": "Next guest: Gul Panag, 1 January",
+      "youtube": "https://www.youtube.com/@FindYourUltra",
+      "spotify": "https://open.spotify.com/show/40ml3QFPj0lJNpJXP8mVVO"
+    }
+  ],
   "latest": [
     {
       "show": true,

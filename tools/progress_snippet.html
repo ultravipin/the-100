@@ -68,6 +68,18 @@
 .l100-more{display:inline-block;margin-top:18px;font:500 15px 'Oswald',sans-serif;text-transform:uppercase;letter-spacing:.07em;color:#121212;border-bottom:1px solid rgba(18,18,18,.35);padding-bottom:2px;text-decoration:none}
 .l100-more:hover{color:#4E6C1D;border-bottom-color:#6C9429}
 @media (max-width:720px){.l100-ep{grid-template-columns:1fr}}
+/* next guest announcement */
+.l100-strip{display:block;background:#6C9429;color:#121212;text-align:center;padding:11px 16px;font:600 15px/1.3 'Oswald',sans-serif;text-transform:uppercase;letter-spacing:.07em;text-decoration:none}
+.l100-strip:hover{background:#121212;color:#F4F1E8}
+.l100-next{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(22px,4vw,56px);align-items:center;max-width:1180px;margin:0 auto;padding:clamp(28px,5vw,64px) clamp(16px,4vw,44px)}
+.l100-next img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px}
+.l100-next h2{margin:16px 0 8px;font-family:'Oswald',sans-serif;font-weight:600;text-transform:uppercase;letter-spacing:.015em;font-size:clamp(46px,7vw,88px);line-height:.98;color:#F4F1E8}
+.l100-next .who{margin:0 0 18px;font:500 17px/1.4 'Oswald',sans-serif;text-transform:uppercase;letter-spacing:.07em;color:#A9CF63}
+.l100-next p{margin:0 0 22px;font-size:clamp(16px,1.3vw,18px);line-height:1.6;color:rgba(244,241,232,.88);max-width:48ch}
+.l100-next .l100-b{color:#F4F1E8;border-color:rgba(244,241,232,.45)}
+.l100-next .l100-b.main{background:#6C9429;border-color:#6C9429;color:#121212}
+.l100-next small{display:block;margin-top:20px;font-size:14px;line-height:1.5;color:rgba(244,241,232,.72)}
+@media (max-width:720px){.l100-next{grid-template-columns:1fr}}
 /* newsletter */
 .l100-nl-form{display:grid;grid-template-columns:1fr 1.4fr auto;gap:10px;max-width:760px}
 .l100-nl-form input{width:100%;font:16px 'IBM Plex Sans',sans-serif;padding:14px 16px;border-radius:999px;border:1px solid rgba(244,241,232,.35);background:rgba(244,241,232,.08);color:#F4F1E8}
@@ -361,10 +373,26 @@
     sec.style.display = '';
     return true;
   }
+  /* ---------- next guest announcement, from "next" in episodes.json; hides itself after hideAfter ---------- */
+  function fillNext(list) {
+    var sec = document.getElementById('next-guest'), strip = document.getElementById('l100-strip');
+    if (!sec || !strip) return false;
+    var x = (list || []).filter(function (n) { return n && n.show && !(n.hideAfter && Date.now() > Date.parse(n.hideAfter)); })[0];
+    if (!x) { sec.style.display = strip.style.display = 'none'; return true; }
+    strip.textContent = x.strip || ('Next guest: ' + x.title);
+    sec.innerHTML = '<div class="l100-next">' + (x.image ? '<img src="' + esc(x.image) + '" alt="' + esc(x.title) + '">' : '') +
+      '<div><span class="l100-tag">' + esc(x.label || 'Next guest') + (x.when ? ' · ' + esc(x.when) : '') + '</span><h2>' + esc(x.title) + '</h2>' +
+      (x.who ? '<div class="who">' + esc(x.who) + '</div>' : '') + (x.blurb ? '<p>' + esc(x.blurb) + '</p>' : '') +
+      '<div class="l100-btns">' + (x.youtube ? '<a class="l100-b main" href="' + esc(x.youtube) + '" target="_blank" rel="noopener">Follow on YouTube</a>' : '') +
+      (x.spotify ? '<a class="l100-b" href="' + esc(x.spotify) + '" target="_blank" rel="noopener">Follow on Spotify</a>' : '') +
+      '</div><small>Find Your Ultra is one of very few long-form endurance shows in India.</small></div></div>';
+    sec.style.display = ''; strip.style.display = '';
+    return true;
+  }
   function loadLatest(tries) {
     fetch('episodes.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : { latest: [] }; })
       .catch(function () { return { latest: [] }; })
-      .then(function (j) { (function go(t) { if (!fillLatest(j.latest) && t > 0) setTimeout(function () { go(t - 1); }, 300); })(tries); });
+      .then(function (j) { (function go(t) { var a = fillLatest(j.latest), b = fillNext(j.next); if (!(a && b) && t > 0) setTimeout(function () { go(t - 1); }, 300); })(tries); });
   }
   loadLatest(30);
 

@@ -217,7 +217,7 @@
     var days = function (n) { return n + ' ' + (n === 1 ? 'day' : 'days'); };
 
     rows.push([certLeft ? '' : 'ok', certLeft ? '80' : '✓', 'Certificate',
-      !certLeft ? 'Congratulations, you\'ve earned your Find Your Ultra certificate. You\'ve logged ' + s.total + ' days. We\'ll send it to you after the challenge ends.'
+      !certLeft ? 'Congratulations, you\'ve earned your Find Your Ultra certificate. You\'ve logged ' + s.total + ' days. Once the challenge ends, we\'ll tell you how you\'ll receive it.'
         : over ? 'You logged ' + s.total + ' of your 100 days. The certificate needs 80.'
         : 'Log ' + certLeft + ' more ' + (certLeft === 1 ? 'day' : 'days') + ' to earn your Find Your Ultra certificate (80 of 100).']);
 

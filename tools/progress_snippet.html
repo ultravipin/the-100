@@ -164,13 +164,14 @@
     var logged = {}; p.days.forEach(function (d) { logged[d] = 'log'; }); p.manual.forEach(function (d) { logged[d] = 'man'; });
     var dayNum = Math.max(0, Math.min(100, tN - sN + 1));
     var total = Object.keys(logged).filter(function (d) { var n = toN(d); return n >= sN && n < sN + 100; }).length;
-    var streak = 0, n = Math.min(tN, dataN);
+    var streak = 0, n = Math.min(tN, dataN, sN + 99);
     while (n >= sN && n >= dataN - 1 && !logged[toS(n)]) n--;
     while (n >= sN && logged[toS(n)]) { streak++; n--; }
-    var lastChecked = Math.min(tN - 1, dataN - 2), missed = 0;
-    for (n = sN; n <= lastChecked && n < sN + 100; n++) if (!logged[toS(n)]) missed++;
+    var lastChecked = Math.min(tN - 1, dataN - 2), missedDays = [];
+    for (n = sN; n <= lastChecked && n < sN + 100; n++) if (!logged[toS(n)]) missedDays.push(toS(n));
+    var missed = missedDays.length;
     var toGo = Math.max(0, Math.min(100, sN + 100 - tN));
-    return { today: today, tN: tN, sN: sN, dataN: dataN, logged: logged, dayNum: dayNum, total: total, streak: streak, missed: missed, toGo: toGo };
+    return { today: today, tN: tN, sN: sN, dataN: dataN, logged: logged, dayNum: dayNum, total: total, streak: streak, missed: missed, missedDays: missedDays, toGo: toGo };
   }
   function reported() { return load('tl100.reported') || {}; }
 
@@ -205,18 +206,50 @@
       '<h3>Meanwhile, together</h3>' + togetherCards().replace('class="x-big"', 'class="x-big" style="margin-top:8px"');
   }
 
-  function milestones(s) {
-    var certLeft = Math.max(0, 80 - s.total), started = s.tN >= s.sN, perfect = s.missed === 0;
-    var open = istToday() <= CLOSE_DAY, rows = [];
+  function milestones(s, rep) {
+    rep = rep || {};
+    var certLeft = Math.max(0, 80 - s.total), started = s.tN >= s.sN, over = s.tN >= s.sN + 100;
+    var all = s.total >= 100, perfect = s.missed === 0, rows = [];
+    /* a missed day can still be saved if it was reported lately, or is recent enough to report */
+    var waiting = s.missedDays.filter(function (d) { return rep[d] && toN(d) >= s.tN - 14; });
+    var fixable = s.missedDays.filter(function (d) { return !rep[d] && toN(d) >= s.tN - 7; });
+    var saveable = !perfect && waiting.length + fixable.length === s.missed;
+    var days = function (n) { return n + ' ' + (n === 1 ? 'day' : 'days'); };
+
     rows.push([certLeft ? '' : 'ok', certLeft ? '80' : '✓', 'Certificate',
-      certLeft ? 'Log ' + certLeft + ' more ' + (certLeft === 1 ? 'day' : 'days') + ' to earn your Find Your Ultra certificate (80 of 100).' : 'Earned. 80 days logged. Well done.']);
-    var drawTxt = !started ? 'Starts on ' + fmt(toS(s.sN)) + '. Log all 100 days to enter.'
-      : perfect ? 'On track. ' + s.toGo + ' ' + (s.toGo === 1 ? 'day' : 'days') + ' to go, including today. Log every one to enter.'
-      : 'Needs all 100 days logged. Your record shows ' + s.missed + ' missed ' + (s.missed === 1 ? 'day' : 'days') + '.';
-    rows.push([!started || perfect ? 'ok' : 'off', !started || perfect ? '100' : '!', 'Prize draw', drawTxt]);
-    rows.push([!started || perfect ? 'ok' : 'off', !started || perfect ? '100' : '!', 'Podcast spot draw',
-      !started || perfect ? 'Three people who complete all 100 days will be picked to come on Find Your Ultra. ' + (started ? s.toGo + ' days to go.' : '') : 'Also needs all 100 days logged.']);
-    var help = (!perfect && started) ? '<p class="x-muted" style="margin-top:10px">Did those days but forgot to log? Report them below and they will be added once checked. You can only report days from the last 7 days.' + (open ? ' Or, if you had a break, you can restart your 100 days any day before 20 October. Just message us.' : '') + '</p>' : '';
+      !certLeft ? 'Congratulations, you\'ve earned your Find Your Ultra certificate. You\'ve logged ' + s.total + ' days. We\'ll send it to you after the challenge ends.'
+        : over ? 'You logged ' + s.total + ' of your 100 days. The certificate needs 80.'
+        : 'Log ' + certLeft + ' more ' + (certLeft === 1 ? 'day' : 'days') + ' to earn your Find Your Ultra certificate (80 of 100).']);
+
+    var cls = 'ok', mark = '100', draw, pod;
+    if (all) {
+      mark = '✓';
+      draw = 'You did it. All 100 days logged. You\'re in the draw for the prizes and the podcast spot.';
+      pod = 'You\'re in. Three people who completed all 100 days will be picked to come on Find Your Ultra.';
+    } else if (!started) {
+      draw = 'Starts on ' + fmt(toS(s.sN)) + '. Log all 100 days to enter.';
+      pod = 'Three people who complete all 100 days will be picked to come on Find Your Ultra.';
+    } else if (perfect && over) {
+      draw = 'Almost there. ' + s.total + ' of your 100 days are in. If yesterday isn\'t logged yet, log it now in the check-in form and pick Yesterday.';
+      pod = 'Three people who complete all 100 days will be picked to come on Find Your Ultra.';
+    } else if (perfect) {
+      draw = 'On track. ' + days(s.toGo) + ' to go, including today. Log every one to enter.';
+      pod = 'Three people who complete all 100 days will be picked to come on Find Your Ultra. ' + days(s.toGo) + ' to go.';
+    } else if (saveable) {
+      cls = ''; mark = '!';
+      draw = fixable.length
+        ? 'You can still make this. ' + fixable.map(fmt).join(', ') + (fixable.length === 1 ? ' isn\'t' : ' aren\'t') + ' logged. If you did ' + (fixable.length === 1 ? 'it' : 'them') + ', report ' + (fixable.length === 1 ? 'it' : 'them') + ' below by ' + fmt(toS(toN(fixable[0]) + 7)) + ' to stay in the draw.'
+        : 'Your report for ' + waiting.map(fmt).join(', ') + ' is with us for review. Once it\'s approved, you\'re back on track for the draw.';
+      pod = 'Same as the prize draw. It needs all 100 days logged.';
+    } else {
+      cls = 'off'; mark = '!';
+      draw = certLeft ? 'The draws are for those who log all 100 days. Your record shows ' + days(s.missed) + ' missed.'
+        : 'The draws are for those who logged all 100 days. Your certificate is safe, ' + (over ? 'and well done for seeing it through.' : 'so finish strong.');
+      pod = 'This one also needs all 100 days logged.';
+    }
+    rows.push([cls, mark, 'Prize draw', draw]);
+    rows.push([cls, mark, 'Podcast spot draw', pod]);
+    var help = started && fixable.length ? '<p class="x-muted" style="margin-top:10px">Did a day but forgot to log it? Report it below and it will be added once checked. You can only report days from the last 7 days.</p>' : '';
     return '<h3>Your milestones</h3><div class="x-ms">' + rows.map(function (r) { return '<div class="x-m ' + r[0] + '"><i>' + r[1] + '</i><div><b>' + esc(r[2]) + '</b><span>' + esc(r[3]) + '</span></div></div>'; }).join('') + '</div>' + help;
   }
 
@@ -245,7 +278,7 @@
       '<div class="x-stat"><b>' + s.total + '</b><span>Days logged</span></div>' +
       '<div class="x-stat"><b>' + s.streak + '</b><span>Current streak</span></div>' +
       '<div class="x-stat"><b>' + s.toGo + '</b><span>Days to go</span></div></div>' +
-      milestones(s) +
+      milestones(s, rep) +
       '<h3>Your 100 days</h3><div class="x-grid" id="l100x-grid">' + cells + '</div>' +
       '<div class="x-legend"><span><i style="background:#6C9429"></i>Logged</span><span><i style="background:#B9CC8E"></i>Added by us</span><span><i style="background:#fff;border:1.5px dashed #B5532F"></i>Not logged, tap to report</span><span><i style="background:#F3D9C9;border-color:#B5532F"></i>Reported</span><span><i style="background:#F4F1E8;border-style:dotted"></i>Not updated yet, or still open to log</span></div>' +
       '<h3>A day missing?</h3>' +
@@ -257,7 +290,8 @@
       '<div class="x-row" style="margin-top:10px"><button class="x-btn olive" type="button" id="l100x-send"' + (!selN || state.busy ? ' disabled' : '') + '>' + (state.busy ? 'Sending…' : 'Report ' + (selN || '') + ' ' + (selN === 1 ? 'day' : 'days')) + '</button></div>' +
       (state.err ? '<div class="x-err">' + esc(state.err) + '</div>' : '') +
       (state.sent ? '<div class="x-ok">' + esc(state.sent) + '</div>' : '') + '</div>' +
-      '<p class="x-muted" style="margin-top:18px">Please keep logging every day at <a href="#check-in" style="color:inherit">Check in</a>. Logged days are what count for the certificate, the draws and the podcast spots.</p>';
+      (s.tN >= s.sN + 100 ? '<p class="x-muted" style="margin-top:18px">Your 100 days are over. Thank you for doing this with us.</p>'
+        : '<p class="x-muted" style="margin-top:18px">Please keep logging every day at <a href="#check-in" style="color:inherit">Check in</a>. Logged days are what count for the certificate, the draws and the podcast spots.</p>');
   }
 
   function viewInvite() {
